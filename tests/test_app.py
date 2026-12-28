@@ -75,6 +75,16 @@ class AppTests(unittest.TestCase):
         self.app.update(5)
         self.assertEqual(self.app.session.time_left, before)
 
+    def test_a_quick_second_tap_is_remembered(self):
+        self.app.play(0)
+        s = self.app.session
+        direction = next(d for d in ARROWS if s.is_open(*d))
+        self.press(ARROWS[direction])
+        self.press(ARROWS[direction])
+        for _ in range(30):
+            self.app.update(1 / 60)
+        self.assertEqual(s.player, (1 + 2 * direction[0], 1 + 2 * direction[1]))
+
     def test_holding_a_key_stops_at_walls_without_penalty(self):
         self.app.play(0)
         s = self.app.session

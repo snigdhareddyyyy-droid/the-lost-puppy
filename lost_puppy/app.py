@@ -1,10 +1,11 @@
 """Window, input, drawing and the main loop."""
 
+import asyncio
 import math
 
 import pygame
 
-from . import maze
+from . import maze, web
 from .assets import WALL_NAMES, Assets
 from .camera import Camera
 from .scores import Scores
@@ -48,6 +49,9 @@ class App:
         except pygame.error:
             pass  # no sound device: play silently
         pygame.display.set_caption("The Lost Puppy")
+        if web.IN_BROWSER:
+            web.seed_random()
+            size = web.page_size()
         self.screen = pygame.display.set_mode(size, pygame.RESIZABLE)
         self.fullscreen = False
         self.assets = Assets()
@@ -62,6 +66,8 @@ class App:
         self.show_map = True
         self.new_best = False
         self.layout()
+        if web.IN_BROWSER:
+            web.fit_canvas()
 
     # ---------------------------------------------------------------- sizing
 
@@ -77,7 +83,18 @@ class App:
         if self.session:
             self.follow()
 
+    def follow_page_size(self):
+        """In a browser the canvas always fills the page."""
+        size = web.page_size()
+        if size != self.screen.get_size():
+            self.screen = pygame.display.set_mode(size)
+            self.layout()
+            web.fit_canvas()
+
     def toggle_fullscreen(self):
+        if web.IN_BROWSER:
+            web.toggle_fullscreen()  # follow_page_size does the rest
+            return
         self.fullscreen = not self.fullscreen
         window = pygame.Window.from_display_module()
         if self.fullscreen:
@@ -104,6 +121,7 @@ class App:
         self.scene = "playing"
         self.assets.clear_cache()  # drops the previous level's map
         self.held = []
+        self.queued = None  # a quick tap made while still taking a step
         self.cooldown = 0.0
         self.drawn = [float(v) for v in self.session.player]  # animated position
         self.facing_left = False
@@ -125,6 +143,7 @@ class App:
         if self.scene == "playing":
             self.scene = "paused"
             self.held = []
+            self.queued = None
 
     def resume(self):
         self.scene = "playing"
@@ -174,7 +193,7 @@ class App:
     def handle(self, event):
         if event.type == pygame.QUIT:
             self.running = False
-        elif event.type == pygame.VIDEORESIZE:
+        elif event.type == pygame.VIDEORESIZE and not web.IN_BROWSER:
             if not self.fullscreen and (event.w < MIN_WINDOW[0] or event.h < MIN_WINDOW[1]):
                 size = (max(event.w, MIN_WINDOW[0]), max(event.h, MIN_WINDOW[1]))
                 self.screen = pygame.display.set_mode(size, pygame.RESIZABLE)
@@ -208,6 +227,8 @@ class App:
                     self.held.append(key)
                 if standing:
                     self.step(KEYS[key], penalise=True)
+                else:
+                    self.queued = key
             elif key in (pygame.K_ESCAPE, pygame.K_p):
                 self.pause()
             elif key == pygame.K_h:
@@ -223,7 +244,9 @@ class App:
         self.scene = scene
 
     def quit(self):
-        self.running = False
+        # A web page cannot close itself, so quitting means the menu there.
+        self.running = web.IN_BROWSER
+        self.scene = "menu"
 
     def shortcuts(self):
         enter, esc = pygame.K_RETURN, pygame.K_ESCAPE
@@ -252,7 +275,9 @@ class App:
         self.cooldown -= dt
         if self.cooldown <= 0:
             # Newest key first, falling back to older ones that are still held.
-            for key in reversed(self.held):
+            keys = self.held + ([self.queued] if self.queued else [])
+            self.queued = None
+            for key in reversed(keys):
                 if self.session.is_open(*KEYS[key]):
                     self.step(KEYS[key], penalise=False)
                     break
@@ -320,7 +345,8 @@ class App:
         self.screen.blit(puppy, puppy.get_rect(center=(cx, box.y + self.px(225))))
         self.text(f"Best score  {self.scores.best_score}", 24, GOLD, (cx, box.y + self.px(345)))
         self.button("Play  (Enter)", (cx, box.y + self.px(405)), lambda: self.go("levels"))
-        self.button("Quit  (Q)", (cx, box.y + self.px(467)), self.quit, color=MUTED)
+        if not web.IN_BROWSER:
+            self.button("Quit  (Q)", (cx, box.y + self.px(467)), self.quit, color=MUTED)
         self.text("F  full screen      M  music and sound", 16, MUTED, (cx, box.y + self.px(525)))
 
     def draw_levels(self):
@@ -522,12 +548,15 @@ class App:
 
     # ------------------------------------------------------------------- loop
 
-    def run(self):
+    async def run(self):
         while self.running:
             # Cap dt so dragging the window cannot eat a chunk of the timer.
             dt = min(self.clock.tick(60) / 1000, 0.1)
             for event in pygame.event.get():
                 self.handle(event)
+            if web.IN_BROWSER:
+                self.follow_page_size()
             self.update(dt)
             self.draw()
+            await asyncio.sleep(0)  # lets the browser show the frame
         pygame.quit()

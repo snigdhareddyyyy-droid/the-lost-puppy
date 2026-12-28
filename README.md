@@ -3,6 +3,9 @@
 A maze game made with Python and Pygame. Guide the puppy through a forest maze
 to its house, collect bones on the way, and get there before the timer runs out.
 
+**[Play it in your browser](https://snigdhareddyyyy-droid.github.io/the-lost-puppy/)**
+(needs a keyboard; the first load takes a few seconds)
+
 ![Playing the medium level](docs/playing.png)
 
 | Menu | Levels | Level cleared |
@@ -19,7 +22,7 @@ to its house, collect bones on the way, and get there before the timer runs out.
 - **Mini-map, hints and pause**
 - **Saved best score and best time per level**
 
-## Run it
+## Run it on your computer
 
 Needs Python 3.10 or newer.
 
@@ -68,5 +71,7 @@ while holding a key is safe.
 | `lost_puppy/app.py` | Window, input and drawing |
 | `lost_puppy/assets.py` | Images, fonts and sound |
 | `lost_puppy/scores.py` | Saved best results |
+| `lost_puppy/web.py` | The parts that differ in a browser |
+| `build_web.py` | Builds the browser version with [pygbag](https://pygame-web.github.io/) |
 
 Run the tests with `python -m unittest`.

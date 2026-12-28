@@ -1,14 +1,16 @@
-"""Best score and best level times, kept in a small JSON file."""
+"""Best score and best level times, kept in a JSON file or the browser."""
 
 import json
 from pathlib import Path
+
+from . import web
 
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "highscores.json"
 
 
 class Scores:
     def __init__(self, path=DEFAULT_PATH):
-        self.path = Path(path)
+        self.path = web.BrowserStorage() if web.IN_BROWSER else Path(path)
         self.best_score = 0
         self.best_times = {}
         try:

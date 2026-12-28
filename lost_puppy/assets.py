@@ -20,8 +20,8 @@ class Assets:
         self.bump = None
         if pygame.mixer.get_init():
             try:
-                self.bump = pygame.mixer.Sound(ASSETS / "bump.mp3")
-                pygame.mixer.music.load(ASSETS / "music.mp3")
+                self.bump = pygame.mixer.Sound(ASSETS / "bump.ogg")
+                pygame.mixer.music.load(ASSETS / "music.ogg")
                 pygame.mixer.music.set_volume(0.5)
                 pygame.mixer.music.play(-1)
             except pygame.error:
